@@ -1,0 +1,187 @@
+name: Mar de Pasos Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - bd/mar-de-pasos-adaptacion
+    paths:
+      - "*.html"
+      - "*.webmanifest"
+      - "service-worker.js"
+      - "images/**"
+      - "music/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Preparar contenido web
+        shell: bash
+        run: |
+          mkdir -p www assets
+          cp ./*.html www/
+          cp ./*.webmanifest www/
+          cp ./service-worker.js www/
+          cp -R ./images www/images
+          if [ -d ./music ]; then cp -R ./music www/music; fi
+          test -s images/icon-512.png
+          cp images/icon-512.png assets/icon-only.png
+          python -m pip install --disable-pip-version-check Pillow
+          python - <<'PY'
+          from PIL import Image
+          icon = Image.open("images/icon-512.png").convert("RGBA")
+          canvas = Image.new("RGBA", (2732, 2732), "#071A2D")
+          icon.thumbnail((1500, 1500), Image.Resampling.LANCZOS)
+          canvas.alpha_composite(icon, ((2732 - icon.width) // 2, (2732 - icon.height) // 2))
+          canvas.convert("RGB").save("assets/splash.png", quality=95)
+          PY
+
+      - name: Crear proyecto Android
+        run: npx cap add android
+
+      - name: Generar iconos y splash desde el recurso oficial
+        run: npx capacitor-assets generate --android
+
+      - name: Aplicar icono adaptable y splash oficiales de Mar de Pasos
+        shell: bash
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+
+          source = Image.open("images/icon-512.png").convert("RGBA")
+          alpha = source.getchannel("A")
+          bounds = alpha.getbbox()
+          if bounds:
+              source = source.crop(bounds)
+
+          res = Path("android/app/src/main/res")
+
+          # Reemplaza el foreground adaptativo para que Android no conserve
+          # el icono de ejemplo de Capacitor.
+          for folder in res.glob("mipmap-*"):
+              foreground = folder / "ic_launcher_foreground.png"
+              if foreground.exists():
+                  canvas = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
+                  mark = source.copy()
+                  mark.thumbnail((280, 280), Image.Resampling.LANCZOS)
+                  canvas.alpha_composite(mark, ((432 - mark.width) // 2, (432 - mark.height) // 2))
+                  canvas.save(foreground)
+
+          # Conserva el logotipo completo y lo hace claramente visible
+          # en todos los recursos de pantalla de inicio generados.
+          splash_files = list(res.glob("drawable*/splash.png"))
+          for splash_path in splash_files:
+              existing = Image.open(splash_path)
+              width, height = existing.size
+              canvas = Image.new("RGB", (width, height), "#071A2D")
+              logo = source.copy()
+              logo.thumbnail((int(width * 0.88), int(height * 0.78)), Image.Resampling.LANCZOS)
+              x = (width - logo.width) // 2
+              y = (height - logo.height) // 2
+              canvas.paste(logo, (x, y), logo)
+              canvas.save(splash_path, quality=95)
+
+          assert splash_files, "No se encontraron recursos splash para reemplazar."
+          assert any((folder / "ic_launcher_foreground.png").exists() for folder in res.glob("mipmap-*")), "No se encontró el foreground adaptativo."
+          print("Icono adaptativo y splash aplicados desde images/icon-512.png.")
+          PY
+
+      - name: Sincronizar aplicación
+        run: npx cap sync android
+
+      - name: Configurar firma Android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: mar-de-pasos-release.p12
+        shell: bash
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/mar-de-pasos-release.p12
+          test -s android/app/mar-de-pasos-release.p12
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle")
+          content = gradle.read_text()
+          if "signingConfigs {" in content:
+              raise SystemExit("El archivo ya contiene signingConfigs; se cancela para evitar duplicados.")
+          signing = '''signingConfigs {
+              release {
+                  storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                  storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                  keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+              }
+          }
+
+          '''
+          if "buildTypes {" not in content:
+              raise SystemExit("No se encontró buildTypes en android/app/build.gradle.")
+          content = content.replace("buildTypes {", signing + "buildTypes {", 1)
+          build_types = content.find("buildTypes {")
+          release_block = content.find("release {", build_types)
+          if build_types < 0 or release_block < 0:
+              raise SystemExit("No se encontró buildTypes.release para aplicar la firma.")
+          insert_at = release_block + len("release {")
+          content = content[:insert_at] + "\n            signingConfig signingConfigs.release" + content[insert_at:]
+          gradle.write_text(content)
+          print("Configuración de firma Release aplicada.")
+          PY
+
+      - name: Compilar APK firmada de entrega
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: mar-de-pasos-release.p12
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verificar firma APK
+        shell: bash
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
+      - name: Publicar APK firmada como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mar-de-Pasos-Android-Release-Firmada
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

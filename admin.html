@@ -1616,18 +1616,27 @@ body{
 
 <script>
 /* =========================================================
-   TROPIC DISTRICT · ADMINISTRADOR CON SUPABASE
+   MAR DE PASOS · ADMINISTRADOR CON SUPABASE
 ========================================================= */
-const SUPABASE_URL = "https://kieedhsfjlaseyfhckdd.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_Cssg1pWMHqDVUhZdczsA9g_bbs8nbUK";
+const SUPABASE_URL = "https://owzzlczhckxpitoxliud.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_G-NbG6JI3KBfN_EXg0GGZA_RI6F4xIJ";
 
-const ADMIN_UIDS = [
-  "bd555dc4-ba93-4180-8b41-55c2e6a1d84f",
-  "8e8029aa-356c-48c8-99c4-278680b8363b"
-];
+async function esAdministrador(userId) {
+  if (!userId) return false;
+  const { data, error } = await supabaseClient
+    .from("mar_de_pasos_admins")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    console.error("No se pudo validar el rol administrativo:", error);
+    return false;
+  }
+  return Boolean(data);
+}
 
-const TABLA = "tropic_products";
-const BUCKET = "tropic-products";
+const TABLA = "mar_de_pasos_products";
+const BUCKET = "mar-de-pasos-products";
 const CATEGORIAS = ["Tenis para dama", "Tenis para hombre", "Tenis para niños", "Playeras", "Gorras", "Accesorios"];
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let productos = [];
@@ -1649,9 +1658,9 @@ async function iniciarSesion(e) {
   try {
     const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) throw error;
-    if (!ADMIN_UIDS.includes(data.user?.id)) {
+    if (!(await esAdministrador(data.user?.id))) {
       await supabaseClient.auth.signOut();
-      throw new Error("Esta cuenta no tiene autorización para administrar Tropic District.");
+      throw new Error("Esta cuenta no tiene autorización para administrar Mar de Pasos.");
     }
     await mostrarAdmin();
   } catch (error) {
@@ -1670,7 +1679,7 @@ function ocultarErrorLogin() { $("loginError").style.display = "none"; }
 
 async function mostrarAdmin() {
   const { data: { user }, error } = await supabaseClient.auth.getUser();
-  if (error || !user || !ADMIN_UIDS.includes(user.id)) {
+  if (error || !user || !(await esAdministrador(user.id))) {
     await supabaseClient.auth.signOut();
     $("admin").style.display = "none";
     $("login").style.display = "flex";
@@ -1835,7 +1844,7 @@ async function eliminarImagenSinUso(ruta, urlActual = null) {
 
   const { data: assetsUsando, error: errorAssets } =
     await supabaseClient
-      .from("tropic_site_assets")
+      .from("mar_de_pasos_site_assets")
       .select("asset_key")
       .eq("storage_path", ruta)
       .limit(1);
@@ -2026,7 +2035,7 @@ function mostrarToast(mensaje) {
 $("modalProducto").addEventListener("click", e => { if (e.target === $("modalProducto")) cerrarModal(); });
 
 /* ADMINISTRADOR DE FONDOS Y LOGOS */
-const TABLA_ASSETS = 'tropic_site_assets';
+const TABLA_ASSETS = 'mar_de_pasos_site_assets';
 const nombresAsset = {
   home_background:'Portada · fondo', home_logo:'Portada · logo',
   hombres_background:'Hombres · fondo', hombres_logo:'Hombres · logo',
