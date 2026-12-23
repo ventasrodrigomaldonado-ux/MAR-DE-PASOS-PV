@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "tropic-district-v1";
+const CACHE_NAME = "mar-de-pasos-v1";
 
 const ARCHIVOS_BASE = [
   "./",
@@ -21,7 +21,7 @@ self.addEventListener("activate", (event) => {
       Promise.all(
         nombres
           .filter((nombre) =>
-            nombre.startsWith("tropic-district-") &&
+            nombre.startsWith("mar-de-pasos-") &&
             nombre !== CACHE_NAME
           )
           .map((nombre) => caches.delete(nombre))
