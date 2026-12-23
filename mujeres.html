@@ -756,25 +756,5 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
-<script type="module">
-import { App } from "https://esm.sh/@capacitor/app@7.1.0";
-App.addListener("backButton", ({ canGoBack }) => {
-  const modal = document.getElementById("modalProducto");
-  const checkout = document.getElementById("checkout");
-  if (modal && modal.style.display === "flex") {
-    if (typeof cerrarProducto === "function") cerrarProducto();
-    return;
-  }
-  if (checkout && checkout.style.display === "block") {
-    if (typeof cerrarCheckout === "function") cerrarCheckout();
-    return;
-  }
-  if (canGoBack && window.history.length > 1) {
-    window.history.back();
-    return;
-  }
-  window.location.href = "./index.html";
-});
-</script>
 </body>
 </html>
