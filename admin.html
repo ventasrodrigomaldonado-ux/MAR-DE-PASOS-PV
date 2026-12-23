@@ -1418,6 +1418,15 @@ body{
           <input type="number" id="stock" min="0" step="1" value="0" required>
         </div>
 
+        <!-- VISIBILIDAD DEL CATÁLOGO -->
+        <div class="campo">
+          <label for="mostrarCatalogo">¿Mostrar en catálogo?</label>
+          <select id="mostrarCatalogo" required>
+            <option value="true" selected>Sí, publicar en su departamento</option>
+            <option value="false">No, mantener oculto</option>
+          </select>
+        </div>
+
         <!-- DESTACADOS -->
         <div class="campo">
           <label for="destacado">¿Mostrar en destacados de la portada?</label>
@@ -1793,6 +1802,7 @@ function editarProducto(id) {
   $("tipoProducto").value = p.product_type || "";
   $("stock").value = p.stock ?? 0;
   $("destacado").value = String(p.featured === true);
+  $("mostrarCatalogo").value = String(p.show_in_catalog !== false);
   $("precio").value = p.price ?? "";
   $("descripcion").value = p.description || "";
   $("tipo").value = p.accessory_type || "";
@@ -1909,6 +1919,7 @@ async function guardarProducto(e) {
       product_type: tipoProducto,
       stock: stock,
       featured: destacado,
+      show_in_catalog: $("mostrarCatalogo").value === "true",
       price: precio,
       description: descripcion || null,
       image_url: imageUrl,
@@ -1972,49 +1983,94 @@ async function cambiarEstado(id, estadoActual) {
   await cargarProductos();
 }
 
-async function eliminarProducto(id) {
-  const p = productos.find(
-    item => String(item.id) === String(id)
-  );
+function rutasDeImagenesProducto(producto) {
+  const rutas = new Set();
 
+  function agregar(valor) {
+    if (!valor) return;
+    if (Array.isArray(valor)) {
+      valor.forEach(agregar);
+      return;
+    }
+    if (typeof valor === "object") {
+      ["storage_path", "image_path", "path", "url", "image_url"].forEach(k => agregar(valor[k]));
+      return;
+    }
+    const texto = String(valor).trim();
+    if (!texto) return;
+    const marcador = "/storage/v1/object/public/" + BUCKET + "/";
+    const posicion = texto.indexOf(marcador);
+    if (posicion >= 0) {
+      rutas.add(decodeURIComponent(texto.slice(posicion + marcador.length).split("?")[0]));
+    } else if (texto.startsWith("productos/")) {
+      rutas.add(texto);
+    }
+  }
+
+  agregar(producto.image_path);
+  agregar(producto.image_url);
+  agregar(producto.images);
+  agregar(producto.variants);
+  return [...rutas];
+}
+
+async function eliminarImagenesProducto(producto) {
+  const candidatas = rutasDeImagenesProducto(producto);
+  if (!candidatas.length) return;
+
+  const { data: restantes, error: errorProductos } = await supabaseClient
+    .from(TABLA)
+    .select("id,image_path,image_url,images,variants");
+  if (errorProductos) throw errorProductos;
+
+  const enUso = new Set();
+  (restantes || []).forEach(registro => rutasDeImagenesProducto(registro).forEach(ruta => enUso.add(ruta)));
+
+  const { data: assets, error: errorAssets } = await supabaseClient
+    .from(TABLA_ASSETS)
+    .select("storage_path");
+  if (errorAssets) throw errorAssets;
+  (assets || []).forEach(asset => {
+    if (asset.storage_path) enUso.add(asset.storage_path);
+  });
+
+  const borrar = candidatas.filter(ruta => !enUso.has(ruta));
+  if (!borrar.length) return;
+
+  const { error } = await supabaseClient.storage.from(BUCKET).remove(borrar);
+  if (error) throw error;
+}
+
+async function eliminarProducto(id) {
+  const p = productos.find(item => String(item.id) === String(id));
   if (!p || !confirm(
-    `¿Seguro que deseas eliminar “${p.name}”? Esta acción no se puede deshacer.`
+    `¿Eliminar definitivamente “${p.name}”? Solo se conservarán el modelo y el precio en el historial. También se borrarán sus fotografías.`
   )) return;
 
-  const { data, error } = await supabaseClient
-    .from(TABLA)
-    .delete()
-    .eq("id", id)
-    .select("id");
+  const botones = Array.from(document.querySelectorAll(`.btn-eliminar[data-id="${CSS.escape(String(id))}"]`));
+  botones.forEach(b => { b.disabled = true; b.textContent = "ELIMINANDO..."; });
 
-  if (error) {
-    console.error(error);
-    mostrarToast("No se pudo eliminar: " + error.message);
-    return;
-  }
+  try {
+    const { data, error } = await supabaseClient.rpc("delete_mar_de_pasos_product", {
+      p_product_id: id
+    });
+    if (error) throw error;
+    if (!data || data.id !== id) throw new Error("Supabase no confirmó la eliminación del producto.");
 
-  if (!data?.length) {
-    mostrarToast("No se eliminó el producto. Revisa los permisos.");
-    return;
-  }
+    await cargarProductos();
 
-  mostrarToast("Producto eliminado");
-  await cargarProductos();
-
-  if (p.image_path) {
     try {
-      await eliminarImagenSinUso(p.image_path);
+      await eliminarImagenesProducto({ ...p, image_path: data.image_path, images: data.images });
+      mostrarToast("Producto eliminado; historial mínimo guardado y fotografías limpiadas.");
     } catch (errorLimpieza) {
-      console.warn(
-        "No se pudo eliminar la fotografía:",
-        errorLimpieza
-      );
-
-      mostrarToast(
-        "Producto eliminado, pero no se pudo borrar su fotografía: " +
-        errorLimpieza.message
-      );
+      console.error("Producto eliminado, pero falló la limpieza de imágenes:", errorLimpieza);
+      mostrarToast("Producto eliminado e historial guardado; algunas fotos no se pudieron borrar: " + errorLimpieza.message);
     }
+  } catch (error) {
+    console.error(error);
+    mostrarToast("No se pudo eliminar: " + (error.message || "Error desconocido"));
+  } finally {
+    botones.forEach(b => { b.disabled = false; b.textContent = "ELIMINAR"; });
   }
 }
 
