@@ -121,6 +121,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: mar-de-pasos-release.p12
         shell: bash
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64"
@@ -156,8 +157,6 @@ jobs:
           gradle.write_text(content)
           print("Configuración de firma Release aplicada.")
           PY
-        env:
-          ANDROID_KEYSTORE_FILE: mar-de-pasos-release.p12
 
       - name: Compilar APK firmada de entrega
         working-directory: android
@@ -165,6 +164,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: mar-de-pasos-release.p12
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Verificar firma APK
