@@ -70,6 +70,7 @@ footer{padding:35px 6%;background:#030a11;text-align:center;border-top:1px solid
     <p>Sneakers, ropa y accesorios para mujeres que marcan su propio estilo. Explora la colección, encuentra tus favoritos y prepara tu pedido por WhatsApp.</p>
     <span class="hero-frase">MEN · STREETWEAR · SNEAKERS</span>
     <div class="hero-cta">
+      <button class="btn btn-transparente" type="button" onclick="volverAtras()">← Atrás</button>
       <a class="btn btn-amarillo" href="#catalogo">Explorar colección <span>↗</span></a>
       <a class="btn btn-transparente" href="./index.html">Volver a Mar de Pasos</a>
     </div>
@@ -730,6 +731,19 @@ async function alternarMusica() {
     boton.setAttribute('aria-pressed',String(!activo));
     boton.textContent=activo?'♫ Activar ambiente':'♫ Pausar ambiente';
   } catch(e) { console.warn('No se pudo activar el audio ambiental.',e); boton.textContent='Audio no disponible'; }
+}
+
+function volverAtras() {
+  const origen = document.referrer;
+  let mismaTienda = false;
+  try {
+    mismaTienda = Boolean(origen) && new URL(origen).origin === window.location.origin;
+  } catch (_) {}
+  if (window.history.length > 1 && mismaTienda) {
+    window.history.back();
+    return;
+  }
+  window.location.replace("./index.html");
 }
 
 cargarIdentidadVisual();
