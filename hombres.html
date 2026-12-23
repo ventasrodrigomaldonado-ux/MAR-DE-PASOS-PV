@@ -734,11 +734,16 @@ async function alternarMusica() {
 }
 
 function volverAtras() {
-  if (window.history.length > 1) {
+  const origen = document.referrer;
+  let mismaTienda = false;
+  try {
+    mismaTienda = Boolean(origen) && new URL(origen).origin === window.location.origin;
+  } catch (_) {}
+  if (window.history.length > 1 && mismaTienda) {
     window.history.back();
     return;
   }
-  window.location.href = "./index.html";
+  window.location.replace("./index.html");
 }
 
 cargarIdentidadVisual();
