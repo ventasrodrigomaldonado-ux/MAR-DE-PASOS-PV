@@ -232,7 +232,7 @@ async function cargarProductos() {
 
   try {
     const respuesta = await fetch(
-      `${SUPABASE_URL}/rest/v1/${TABLA_PRODUCTOS}?select=id,name,brand,category,price,description,image_url,image_path,accessory_type,material,active,department,product_type,stock,sizes,colors,variants,images,created_at&active=eq.true&department=eq.ninos&order=created_at.desc`,
+      `${SUPABASE_URL}/rest/v1/${TABLA_PRODUCTOS}?select=id,name,brand,category,price,description,image_url,image_path,accessory_type,material,active,department,product_type,stock,sizes,colors,variants,images,show_in_catalog,created_at&active=eq.true&show_in_catalog=eq.true&department=eq.ninos&order=created_at.desc`,
       {
         method: "GET",
         headers: {
@@ -657,6 +657,20 @@ window.addEventListener("click", e => {
 
 actualizarCarrito();
 cargarProductos();
+
+// Mantener la colección sincronizada con el administrador.
+let refrescoCatalogoEnCurso = false;
+async function refrescarCatalogoAutomaticamente() {
+  if (refrescoCatalogoEnCurso || document.visibilityState !== "visible") return;
+  if (document.getElementById("modalProducto")?.style.display === "block") return;
+  refrescoCatalogoEnCurso = true;
+  try { await cargarProductos(); }
+  finally { refrescoCatalogoEnCurso = false; }
+}
+window.setInterval(refrescarCatalogoAutomaticamente, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refrescarCatalogoAutomaticamente();
+});
 
 /* =========================================================
    SERVICE WORKER
