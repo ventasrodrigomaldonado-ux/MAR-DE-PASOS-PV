@@ -155,7 +155,7 @@ jobs:
           if build_types < 0 or release_block < 0:
               raise SystemExit("No se encontró buildTypes.release para aplicar la firma.")
           insert_at = release_block + len("release {")
-          content = content[:insert_at] + "\\n            signingConfig signingConfigs.release" + content[insert_at:]
+          content = content[:insert_at] + "\n            signingConfig signingConfigs.release" + content[insert_at:]
           gradle.write_text(content)
           print("Configuración de firma Release aplicada.")
           PY
