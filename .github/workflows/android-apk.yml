@@ -49,6 +49,20 @@ jobs:
           cp ./service-worker.js www/
           cp -R ./images www/images
           if [ -d ./music ]; then cp -R ./music www/music; fi
+          # Inyecta el manejador nativo de Atrás en todas las páginas del APK.
+          for page in www/*.html; do
+            python - "$page" <<'PY'
+          from pathlib import Path
+          import sys
+          page = Path(sys.argv[1])
+          html = page.read_text()
+          tag = '<script src="./android-back.js"></script>'
+          if tag not in html:
+              html = html.replace("</body>", f"{tag}\\n</body>")
+          page.write_text(html)
+          PY
+          done
+          npx --yes esbuild android-back.js --bundle --format=iife --outfile=www/android-back.js
           test -s images/icon-512.png
           cp images/icon-512.png assets/icon-only.png
           python -m pip install --disable-pip-version-check Pillow
