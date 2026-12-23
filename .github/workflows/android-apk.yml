@@ -150,10 +150,12 @@ jobs:
           if "buildTypes {" not in content:
               raise SystemExit("No se encontró buildTypes en android/app/build.gradle.")
           content = content.replace("buildTypes {", signing + "buildTypes {", 1)
-          match = re.search(r"(buildTypes\\s*\\{\\s*release\\s*\\{)", content)
-          if not match:
+          build_types = content.find("buildTypes {")
+          release_block = content.find("release {", build_types)
+          if build_types < 0 or release_block < 0:
               raise SystemExit("No se encontró buildTypes.release para aplicar la firma.")
-          content = content[:match.end()] + "\\n            signingConfig signingConfigs.release" + content[match.end():]
+          insert_at = release_block + len("release {")
+          content = content[:insert_at] + "\\n            signingConfig signingConfigs.release" + content[insert_at:]
           gradle.write_text(content)
           print("Configuración de firma Release aplicada.")
           PY
