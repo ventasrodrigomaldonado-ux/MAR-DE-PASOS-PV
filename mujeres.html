@@ -734,7 +734,7 @@ async function alternarMusica() {
 }
 
 function volverAtras() {
-  if (window.history.length > 1 && document.referrer && new URL(document.referrer).origin === window.location.origin) {
+  if (window.history.length > 1) {
     window.history.back();
     return;
   }
