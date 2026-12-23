@@ -2047,7 +2047,7 @@ async function eliminarProducto(id) {
     `¿Eliminar definitivamente “${p.name}”? Solo se conservarán el modelo y el precio en el historial. También se borrarán sus fotografías.`
   )) return;
 
-  const botones = Array.from(document.querySelectorAll(`.btn-eliminar[data-id="${CSS.escape(String(id))}"]`));
+  const botones = Array.from(document.querySelectorAll(".btn-eliminar")).filter(b => b.dataset.id === String(id));
   botones.forEach(b => { b.disabled = true; b.textContent = "ELIMINANDO..."; });
 
   try {
