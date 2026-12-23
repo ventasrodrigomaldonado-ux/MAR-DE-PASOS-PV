@@ -51,7 +51,15 @@ jobs:
           if [ -d ./music ]; then cp -R ./music www/music; fi
           test -s images/icon-512.png
           cp images/icon-512.png assets/icon-only.png
-          cp images/icon-512.png assets/splash.png
+          python -m pip install --disable-pip-version-check Pillow
+          python - <<'PY'
+          from PIL import Image
+          icon = Image.open("images/icon-512.png").convert("RGBA")
+          canvas = Image.new("RGBA", (2732, 2732), "#071A2D")
+          icon.thumbnail((1500, 1500), Image.Resampling.LANCZOS)
+          canvas.alpha_composite(icon, ((2732 - icon.width) // 2, (2732 - icon.height) // 2))
+          canvas.convert("RGB").save("assets/splash.png", quality=95)
+          PY
 
       - name: Crear proyecto Android
         run: npx cap add android
