@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "mar-de-pasos-v2";
+const CACHE_NAME = "mar-de-pasos-v3";
 
 const ARCHIVOS_BASE = [
   "./",
