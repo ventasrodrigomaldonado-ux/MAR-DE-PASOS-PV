@@ -1993,7 +1993,7 @@ function rutasDeImagenesProducto(producto) {
       return;
     }
     if (typeof valor === "object") {
-      ["storage_path", "image_path", "path", "url", "image_url"].forEach(k => agregar(valor[k]));
+      ["storage_path", "image_path", "path", "url", "image_url", "image", "photo", "src"].forEach(k => agregar(valor[k]));
       return;
     }
     const texto = String(valor).trim();
