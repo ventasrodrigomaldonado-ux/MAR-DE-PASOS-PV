@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "mar-de-pasos-v3";
+const CACHE_NAME = "mar-de-pasos-v4";
 
 const ARCHIVOS_BASE = [
   "./",
@@ -61,16 +61,24 @@ self.addEventListener("fetch", (event) => {
           if (respuesta.ok) {
             const copia = respuesta.clone();
             caches.open(CACHE_NAME)
-              .then((cache) => cache.put("./index.html", copia));
+              .then((cache) => cache.put(solicitud, copia));
           }
           return respuesta;
         })
         .catch(async () => {
-          return (
-            await caches.match(solicitud) ||
-            await caches.match("./index.html") ||
-            Response.error()
-          );
+          const paginaGuardada = await caches.match(solicitud);
+          if (paginaGuardada) return paginaGuardada;
+
+          const esInicio =
+            url.pathname.endsWith("/") ||
+            url.pathname.endsWith("/index.html");
+
+          if (esInicio) {
+            const inicioGuardado = await caches.match("./index.html");
+            if (inicioGuardado) return inicioGuardado;
+          }
+
+          return Response.error();
         })
     );
   }
