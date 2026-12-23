@@ -2127,7 +2127,8 @@ function prepararPreviewsAssets() {
     if (!input || !preview) return;
     input.addEventListener('change',()=>{
       const file=input.files?.[0]; if (!file) return;
-      if (!file.type.startsWith('image/')) { mostrarToast('Selecciona un archivo de imagen.'); input.value=''; return; }
+      if (!esArchivoImagen(file)) { mostrarToast('Formato no reconocido. Usa PNG, JPG, WEBP o GIF.'); input.value=''; archivosAssetSeleccionados.delete(input.id); return; }
+      archivosAssetSeleccionados.set(input.id, file);
       if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
       const url=URL.createObjectURL(file); preview.dataset.objectUrl=url; preview.src=url;
     });
@@ -2150,8 +2151,8 @@ async function subirAssetVisual(assetKey, short) {
     return;
   }
 
-  if (!file.type.startsWith("image/")) {
-    mostrarToast("El archivo debe ser una imagen.");
+  if (!esArchivoImagen(file)) {
+    mostrarToast("Formato no reconocido. Usa PNG, JPG, WEBP o GIF.");
     return;
   }
 
@@ -2225,6 +2226,7 @@ async function subirAssetVisual(assetKey, short) {
     }
 
     input.value = "";
+    archivosAssetSeleccionados.delete(input.id);
 
     mostrarToast(
       `${nombresAsset[assetKey]} actualizado correctamente`
