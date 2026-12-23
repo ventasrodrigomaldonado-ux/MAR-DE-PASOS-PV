@@ -1,10 +1,19 @@
 
-const CACHE_NAME = "mar-de-pasos-v1";
+const CACHE_NAME = "mar-de-pasos-v2";
 
 const ARCHIVOS_BASE = [
   "./",
   "./index.html",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./admin.html",
+  "./hombres.html",
+  "./mujeres.html",
+  "./ninos.html",
+  "./images/fondo.jpg",
+  "./images/icon-192.png",
+  "./images/icon-512.png",
+  "./images/logo-hombres.png",
+  "./images/logo-mujeres.png"
 ];
 
 self.addEventListener("install", (event) => {
