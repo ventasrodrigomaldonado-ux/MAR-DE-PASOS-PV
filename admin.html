@@ -1848,7 +1848,6 @@ function previsualizarFoto() {
   if (!esArchivoImagen(archivo)) {
     mostrarToast("Formato no reconocido. Usa PNG, JPG, WEBP o GIF.");
     input.value = "";
-    archivosAssetSeleccionados.delete(input.id);
     fotoProductoSeleccionada = null;
     return;
   }
