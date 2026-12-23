@@ -265,7 +265,7 @@ async function cargarProductos() {
   `;
   if (categorias) categorias.innerHTML = "";
 
-  const columnas = "id,name,brand,category,price,description,image_url,image_path,accessory_type,material,active,department,product_type,stock,sizes,colors,variants,images,featured,created_at";
+  const columnas = "id,name,brand,category,price,description,image_url,image_path,accessory_type,material,active,department,product_type,stock,sizes,colors,variants,images,featured,show_in_catalog,created_at";
   const encabezados = {
     "apikey": SUPABASE_ANON_KEY,
     "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
@@ -285,14 +285,14 @@ async function cargarProductos() {
 
   try {
     let respuesta = await consultar(
-      `${urlBase}?select=${columnas}&active=eq.true&featured=eq.true&order=created_at.desc`
+      `${urlBase}?select=${columnas}&active=eq.true&show_in_catalog=eq.true&featured=eq.true&order=created_at.desc`
     );
 
     if (!respuesta.ok) {
       const detalleDestacados = await respuesta.text();
       console.warn("No se pudo consultar primero el filtro de destacados; se intentará con todos los activos.", detalleDestacados);
       respuesta = await consultar(
-        `${urlBase}?select=${columnas}&active=eq.true&order=created_at.desc`
+        `${urlBase}?select=${columnas}&active=eq.true&show_in_catalog=eq.true&order=created_at.desc`
       );
     }
 
@@ -308,7 +308,7 @@ async function cargarProductos() {
     // mostrar todos los productos activos para evitar una portada vacía.
     if (datos.length === 0) {
       const respuestaTodos = await consultar(
-        `${urlBase}?select=${columnas}&active=eq.true&order=created_at.desc`
+        `${urlBase}?select=${columnas}&active=eq.true&show_in_catalog=eq.true&order=created_at.desc`
       );
       if (!respuestaTodos.ok) {
         const detalle = await respuestaTodos.text();
@@ -785,6 +785,20 @@ window.addEventListener("click", e => {
 actualizarCarrito();
 cargarProductos();
 cargarIdentidadVisual();
+
+// Actualización automática del catálogo sin volver a publicar la página.
+let refrescoCatalogoEnCurso = false;
+async function refrescarCatalogoAutomaticamente() {
+  if (refrescoCatalogoEnCurso || document.visibilityState !== "visible") return;
+  if (document.getElementById("modalProducto")?.style.display === "block") return;
+  refrescoCatalogoEnCurso = true;
+  try { await cargarProductos(); }
+  finally { refrescoCatalogoEnCurso = false; }
+}
+window.setInterval(refrescarCatalogoAutomaticamente, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refrescarCatalogoAutomaticamente();
+});
 
 /* =========================================================
    SERVICE WORKER
