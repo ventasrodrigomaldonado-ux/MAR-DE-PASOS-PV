@@ -1786,6 +1786,7 @@ function abrirNuevoProducto() {
   $("fotoPreview").style.display = "none";
   $("fotoPreview").src = "";
   $("foto").value = "";
+  fotoProductoSeleccionada = null;
   cambiarCategoria();
   $("modalProducto").style.display = "block";
 }
@@ -1808,6 +1809,7 @@ function editarProducto(id) {
   $("tipo").value = p.accessory_type || "";
   $("material").value = p.material || "";
   $("foto").value = "";
+  fotoProductoSeleccionada = null;
   if (p.image_url) {
     $("fotoPreview").src = p.image_url;
     $("fotoPreview").style.display = "block";
@@ -1823,12 +1825,31 @@ function cambiarCategoria() {
   $("accesoriosExtra").style.display = $("categoria").value === "Accesorios" ? "block" : "none";
 }
 
+let fotoProductoSeleccionada = null;
+const extensionesImagenPermitidas = new Set(["png","jpg","jpeg","webp","gif","avif","bmp","heic","heif"]);
+function extensionArchivoImagen(archivo) {
+  return String(archivo?.name || "").split(".").pop().toLowerCase();
+}
+function esArchivoImagen(archivo) {
+  if (!archivo) return false;
+  const mime = String(archivo.type || "").toLowerCase();
+  return mime.startsWith("image/") || extensionesImagenPermitidas.has(extensionArchivoImagen(archivo));
+}
+function mimeArchivoImagen(archivo) {
+  if (archivo?.type) return archivo.type;
+  const ext = extensionArchivoImagen(archivo);
+  return ({png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",avif:"image/avif",bmp:"image/bmp",heic:"image/heic",heif:"image/heif"})[ext] || "application/octet-stream";
+}
 function previsualizarFoto() {
-  const archivo = $("foto").files[0];
+  const input = $("foto");
+  const archivo = input?.files?.[0] || null;
+  fotoProductoSeleccionada = archivo;
   if (!archivo) return;
-  if (!archivo.type.startsWith("image/")) {
-    mostrarToast("Selecciona un archivo de imagen válido.");
-    $("foto").value = "";
+  if (!esArchivoImagen(archivo)) {
+    mostrarToast("Formato no reconocido. Usa PNG, JPG, WEBP o GIF.");
+    input.value = "";
+    archivosAssetSeleccionados.delete(input.id);
+    fotoProductoSeleccionada = null;
     return;
   }
   const preview = $("fotoPreview");
@@ -1871,10 +1892,10 @@ async function eliminarImagenSinUso(ruta, urlActual = null) {
 
 async function subirImagen(archivo) {
   if (!archivo) return null;
-  if (!archivo.type.startsWith("image/")) throw new Error("El archivo seleccionado no es una imagen.");
+  if (!esArchivoImagen(archivo)) throw new Error("Formato de imagen no compatible. Usa PNG, JPG, WEBP o GIF.");
   const extension = (archivo.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
   const ruta = `productos/${Date.now()}-${crypto.randomUUID()}.${extension}`;
-  const { error } = await supabaseClient.storage.from(BUCKET).upload(ruta, archivo, { cacheControl: "3600", upsert: false, contentType: archivo.type });
+  const { error } = await supabaseClient.storage.from(BUCKET).upload(ruta, archivo, { cacheControl: "3600", upsert: false, contentType: mimeArchivoImagen(archivo) });
   if (error) throw error;
   const { data } = supabaseClient.storage.from(BUCKET).getPublicUrl(ruta);
   return { url: data.publicUrl, path: ruta };
@@ -1900,7 +1921,7 @@ async function guardarProducto(e) {
     const descripcion = $("descripcion").value.trim();
     const tipo = $("tipo").value;
     const material = $("material").value.trim();
-    const archivo = $("foto").files[0];
+    const archivo = fotoProductoSeleccionada || $("foto").files?.[0] || null;
     if (!nombre || !categoria || !departamento || !tipoProducto || !Number.isInteger(stock) || stock < 0 || !Number.isFinite(precio) || precio < 0) throw new Error("Revisa nombre, categoría, departamento, tipo, existencias y precio.");
 
     let imageUrl = productoEditando?.image_url || null;
@@ -2091,6 +2112,7 @@ function mostrarToast(mensaje) {
 $("modalProducto").addEventListener("click", e => { if (e.target === $("modalProducto")) cerrarModal(); });
 
 /* ADMINISTRADOR DE FONDOS Y LOGOS */
+const archivosAssetSeleccionados = new Map();
 const TABLA_ASSETS = 'mar_de_pasos_site_assets';
 const nombresAsset = {
   home_background:'Portada · fondo', home_logo:'Portada · logo',
@@ -2121,7 +2143,7 @@ async function cargarAssetsGuardados() {
 }
 async function subirAssetVisual(assetKey, short) {
   const input = $("file-" + short);
-  const file = input?.files?.[0];
+  const file = archivosAssetSeleccionados.get(input?.id) || input?.files?.[0] || null;
 
   if (!file) {
     mostrarToast("Primero selecciona una imagen.");
@@ -2165,7 +2187,7 @@ async function subirAssetVisual(assetKey, short) {
         .upload(rutaNueva, file, {
           cacheControl: "3600",
           upsert: false,
-          contentType: file.type
+          contentType: mimeArchivoImagen(file)
         });
 
     if (uploadError) throw uploadError;
