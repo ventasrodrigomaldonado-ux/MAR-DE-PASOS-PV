@@ -58,7 +58,7 @@ jobs:
           html = page.read_text()
           tag = '<script src="./android-back.js"></script>'
           if tag not in html:
-              html = html.replace("</body>", f"{tag}\\n</body>")
+              html = html.replace("</body>", f"{tag}\n</body>")
           page.write_text(html)
           PY
           done
