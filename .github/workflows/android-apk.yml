@@ -115,14 +115,71 @@ jobs:
       - name: Sincronizar aplicación
         run: npx cap sync android
 
-      - name: Compilar APK de prueba
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Configurar firma Android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/mar-de-pasos-release.p12
+          test -s android/app/mar-de-pasos-release.p12
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle")
+          content = gradle.read_text()
+          if "signingConfigs {" in content:
+              raise SystemExit("El archivo ya contiene signingConfigs; se cancela para evitar duplicados.")
+          signing = '''signingConfigs {
+              release {
+                  storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                  storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                  keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+              }
+          }
 
-      - name: Publicar APK como artefacto
+          '''
+          if "buildTypes {" not in content:
+              raise SystemExit("No se encontró buildTypes en android/app/build.gradle.")
+          content = content.replace("buildTypes {", signing + "buildTypes {", 1)
+          match = re.search(r"(buildTypes\\s*\\{\\s*release\\s*\\{)", content)
+          if not match:
+              raise SystemExit("No se encontró buildTypes.release para aplicar la firma.")
+          content = content[:match.end()] + "\\n            signingConfig signingConfigs.release" + content[match.end():]
+          gradle.write_text(content)
+          print("Configuración de firma Release aplicada.")
+          PY
+        env:
+          ANDROID_KEYSTORE_FILE: mar-de-pasos-release.p12
+
+      - name: Compilar APK firmada de entrega
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verificar firma APK
+        shell: bash
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
+      - name: Publicar APK firmada como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: Mar-de-Pasos-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Mar-de-Pasos-Android-Release-Firmada
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
