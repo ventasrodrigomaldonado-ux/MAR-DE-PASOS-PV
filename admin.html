@@ -1616,7 +1616,7 @@ body{
 
 <script>
 /* =========================================================
-   TROPIC DISTRICT · ADMINISTRADOR CON SUPABASE
+   MAR DE PASOS · ADMINISTRADOR CON SUPABASE
 ========================================================= */
 const SUPABASE_URL = "https://kieedhsfjlaseyfhckdd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_Cssg1pWMHqDVUhZdczsA9g_bbs8nbUK";
@@ -1626,8 +1626,8 @@ const ADMIN_UIDS = [
   "8e8029aa-356c-48c8-99c4-278680b8363b"
 ];
 
-const TABLA = "tropic_products";
-const BUCKET = "tropic-products";
+const TABLA = "mar_de_pasos_products";
+const BUCKET = "mar-de-pasos-products";
 const CATEGORIAS = ["Tenis para dama", "Tenis para hombre", "Tenis para niños", "Playeras", "Gorras", "Accesorios"];
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let productos = [];
@@ -1651,7 +1651,7 @@ async function iniciarSesion(e) {
     if (error) throw error;
     if (!ADMIN_UIDS.includes(data.user?.id)) {
       await supabaseClient.auth.signOut();
-      throw new Error("Esta cuenta no tiene autorización para administrar Tropic District.");
+      throw new Error("Esta cuenta no tiene autorización para administrar Mar de Pasos.");
     }
     await mostrarAdmin();
   } catch (error) {
@@ -1835,7 +1835,7 @@ async function eliminarImagenSinUso(ruta, urlActual = null) {
 
   const { data: assetsUsando, error: errorAssets } =
     await supabaseClient
-      .from("tropic_site_assets")
+      .from("mar_de_pasos_site_assets")
       .select("asset_key")
       .eq("storage_path", ruta)
       .limit(1);
@@ -2026,7 +2026,7 @@ function mostrarToast(mensaje) {
 $("modalProducto").addEventListener("click", e => { if (e.target === $("modalProducto")) cerrarModal(); });
 
 /* ADMINISTRADOR DE FONDOS Y LOGOS */
-const TABLA_ASSETS = 'tropic_site_assets';
+const TABLA_ASSETS = 'mar_de_pasos_site_assets';
 const nombresAsset = {
   home_background:'Portada · fondo', home_logo:'Portada · logo',
   hombres_background:'Hombres · fondo', hombres_logo:'Hombres · logo',
