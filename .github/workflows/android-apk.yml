@@ -67,6 +67,51 @@ jobs:
       - name: Generar iconos y splash desde el recurso oficial
         run: npx capacitor-assets generate --android
 
+      - name: Aplicar icono adaptable y splash oficiales de Mar de Pasos
+        shell: bash
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+
+          source = Image.open("images/icon-512.png").convert("RGBA")
+          alpha = source.getchannel("A")
+          bounds = alpha.getbbox()
+          if bounds:
+              source = source.crop(bounds)
+
+          res = Path("android/app/src/main/res")
+
+          # Reemplaza el foreground adaptativo para que Android no conserve
+          # el icono de ejemplo de Capacitor.
+          for folder in res.glob("mipmap-*"):
+              foreground = folder / "ic_launcher_foreground.png"
+              if foreground.exists():
+                  canvas = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
+                  mark = source.copy()
+                  mark.thumbnail((280, 280), Image.Resampling.LANCZOS)
+                  canvas.alpha_composite(mark, ((432 - mark.width) // 2, (432 - mark.height) // 2))
+                  canvas.save(foreground)
+
+          # Conserva el logotipo completo y lo hace claramente visible
+          # en todos los recursos de pantalla de inicio generados.
+          splash_files = list(res.glob("drawable*/splash.png"))
+          for splash_path in splash_files:
+              existing = Image.open(splash_path)
+              width, height = existing.size
+              canvas = Image.new("RGB", (width, height), "#071A2D")
+              logo = source.copy()
+              logo.thumbnail((int(width * 0.88), int(height * 0.78)), Image.Resampling.LANCZOS)
+              x = (width - logo.width) // 2
+              y = (height - logo.height) // 2
+              canvas.paste(logo, (x, y), logo)
+              canvas.save(splash_path, quality=95)
+
+          assert splash_files, "No se encontraron recursos splash para reemplazar."
+          assert any((folder / "ic_launcher_foreground.png").exists() for folder in res.glob("mipmap-*")), "No se encontró el foreground adaptativo."
+          print("Icono adaptativo y splash aplicados desde images/icon-512.png.")
+          PY
+
       - name: Sincronizar aplicación
         run: npx cap sync android
 
