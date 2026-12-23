@@ -1,0 +1,15 @@
+{
+  "appId": "com.mardepasos.tienda",
+  "appName": "Mar de Pasos",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "backgroundColor": "#071A2D",
+      "showSpinner": false
+    }
+  }
+}
